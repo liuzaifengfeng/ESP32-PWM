@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>ICM-20602 原始数据监控</title>
+  <style>
+    :root {
+      --primary: #3498db;
+      --success: #27ae60;
+      --danger: #e74c3c;
+      --dark: #2c3e50;
+      --light: #ecf0f1;
+    }
+    body { 
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+      margin: 0;
+      padding: 10px;
+      background: #f5f7f9;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+    .header {
+      background: var(--dark);
+      color: white;
+      padding: 15px 20px;
+      text-align: center;
+    }
+    .header h1 { margin: 0; font-size: 1.5rem; }
+    .header p { margin: 5px 0 0; font-size: 0.9rem; opacity: 0.8; }
+    
+    .control-panel {
+      background: var(--light);
+      padding: 15px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 15px;
+      border-bottom: 1px solid #ddd;
+    }
+    .control-group {
+      background: white;
+      padding: 12px;
+      border-radius: 6px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .control-title {
+      font-weight: bold;
+      margin-bottom: 8px;
+      color: var(--dark);
+      border-bottom: 1px solid var(--primary);
+      padding-bottom: 4px;
+      font-size: 0.9rem;
+    }
+    .input-group {
+      display: flex;
+      align-items: center;
+      margin: 8px 0;
+      gap: 8px;
+    }
+    .input-group label { font-size: 0.85rem; min-width: 100px; }
+    .input-group select { padding: 4px 8px; border: 1px solid #ddd; border-radius: 4px; flex-grow: 1;}
+    
+    button {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: all 0.3s;
+      font-size: 0.85rem;
+      background: var(--primary);
+      color: white;
+      width: 100%;
+    }
+
+    .data-panel {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 15px;
+      padding: 15px;
+    }
+    .panel {
+      background: white;
+      padding: 15px;
+      border-radius: 6px;
+      box-shadow: 0 1px 5px rgba(0,0,0,0.1);
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 15px;
+    }
+    .panel h2 { grid-column: 1 / -1; margin: 0 0 10px; font-size: 1.1rem; color: var(--dark); border-bottom: 1px solid #eee; }
+    
+    .data-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .data-item {
+      background: #f8f9fa;
+      padding: 10px;
+      border-radius: 5px;
+      border-left: 3px solid var(--primary);
+    }
+    .data-label { font-weight: bold; color: var(--dark); font-size: 0.85rem; }
+    .data-value { font-family: 'Courier New', monospace; font-size: 18px; font-weight: bold; margin-top: 4px; }
+    .accel-value { color: var(--danger); }
+    .gyro-value { color: var(--primary); }
+    
+    #accelChart, #gyroChart { width: 100%; height: 220px; background: white; }
+    
+    .status-bar {
+      background: var(--dark);
+      color: white;
+      padding: 10px 15px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); display: inline-block; margin-right: 5px;}
+    .connected .status-dot { background: var(--success); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>ICM-20602 实时监控</h1>
+      <p>传感器原始数据采集与可视化</p>
+    </div>
+    
+    <div class="control-panel">
+      <div class="control-group">
+        <div class="control-title">传感器量程设置</div>
+        <div class="input-group">
+          <label for="accel-range">加速度计量程:</label>
+          <select id="accel-range" onchange="updateSensorRange()">
+            <option value="2" selected>±2g</option>
+            <option value="4">±4g</option>
+            <option value="8">±8g</option>
+            <option value="16">±16g</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label for="gyro-range">陀螺仪量程:</label>
+          <select id="gyro-range" onchange="updateSensorRange()">
+            <option value="250"selected>±250°/s</option>
+            <option value="500" >±500°/s</option>
+            <option value="1000">±1000°/s</option>
+            <option value="2000">±2000°/s</option>
+          </select>
+        </div>
+      </div>
+      
+      <div class="control-group">
+        <div class="control-title">显示设置</div>
+        <div class="input-group">
+          <label for="history-length">历史点数:</label>
+          <select id="history-length" onchange="updateHistoryLength()">
+            <option value="100">100</option>
+            <option value="200" selected>200</option>
+            <option value="500">500</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label for="chart-fps">刷新率 (FPS):</label>
+          <select id="chart-fps" onchange="updateChartFPS()">
+            <option value="30"selected>30 FPS</option>
+            <option value="10">10 FPS</option>
+          </select>
+        </div>
+      </div>
+      
+      <div class="control-group">
+        <div class="control-title">系统操作</div>
+        <p id="conn-wrap"><span class="status-dot"></span>连接状态: <span id="connection-status">断开</span></p>
+        <button onclick="window.location.href='/index.html'">返回管理页面</button>
+      </div>
+    </div>
+
+    <div class="data-panel">
+      <div class="panel">
+        <h2>加速度计 (Raw Data)</h2>
+        <div class="data-grid">
+          <div class="data-item"><div class="data-label">X轴</div><div id="ax-value" class="data-value accel-value">0.000 g</div></div>
+          <div class="data-item"><div class="data-label">Y轴</div><div id="ay-value" class="data-value accel-value">0.000 g</div></div>
+          <div class="data-item"><div class="data-label">Z轴</div><div id="az-value" class="data-value accel-value">0.000 g</div></div>
+        </div>
+        <canvas id="accelChart"></canvas>
+      </div>
+      
+      <div class="panel">
+        <h2>陀螺仪 (Raw Data)</h2>
+        <div class="data-grid">
+          <div class="data-item"><div class="data-label">X轴旋转</div><div id="gx-value" class="data-value gyro-value">0.000 °/s</div></div>
+          <div class="data-item"><div class="data-label">Y轴旋转</div><div id="gy-value" class="data-value gyro-value">0.000 °/s</div></div>
+          <div class="data-item"><div class="data-label">Z轴旋转</div><div id="gz-value" class="data-value gyro-value">0.000 °/s</div></div>
+        </div>
+        <canvas id="gyroChart"></canvas>
+      </div>
+    </div>
+    
+    <div class="status-bar">
+      <div>当前帧率: <span id="update-fps">0</span> FPS</div>
+      <div>量程: Acc=<span id="cur-acc-r">-</span>, Gyro=<span id="cur-gyr-r">-</span></div>
+      <div>最后通信: <span id="last-update">-</span></div>
+    </div>
+  </div>
+
+  <script>
+    const ws = new WebSocket('ws://' + window.location.hostname + ':81/');
+    const accelCtx = document.getElementById('accelChart').getContext('2d');
+    const gyroCtx = document.getElementById('gyroChart').getContext('2d');
+    
+    let frameCount = 0;
+    let lastFpsUpdate = Date.now();
+    let lastChartUpdate = 0;
+    let chartFps = 30;
+    let chartInterval = 1000 / chartFps;
+    let maxHistory = 200;
+    let dataHistory = { accel: [], gyro: [] };
+    
+    function initCanvas() {
+      [document.getElementById('accelChart'), document.getElementById('gyroChart')].forEach(canvas => {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+      });
+    }
+    
+    function updateSensorRange() {
+      const a = document.getElementById('accel-range').value;
+      const g = document.getElementById('gyro-range').value;
+      ws.send(`SET_RANGE:${a}:${g}`);
+    }
+    
+    function updateChartFPS() {
+      chartFps = parseInt(document.getElementById('chart-fps').value);
+      chartInterval = 1000 / chartFps;
+    }
+    
+    function updateHistoryLength() {
+      maxHistory = parseInt(document.getElementById('history-length').value);
+    }
+    
+    ws.onopen = () => {
+      document.getElementById('connection-status').textContent = '已在线';
+      document.getElementById('conn-wrap').classList.add('connected');
+    };
+    
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      const now = Date.now();
+      
+      // 直接取原始数据
+      const raw = data.raw;
+      
+      // 更新数值显示
+      document.getElementById('ax-value').textContent = raw.ax.toFixed(3) + ' g';
+      document.getElementById('ay-value').textContent = raw.ay.toFixed(3) + ' g';
+      document.getElementById('az-value').textContent = raw.az.toFixed(3) + ' g';
+      document.getElementById('gx-value').textContent = raw.gx.toFixed(1) + ' °/s';
+      document.getElementById('gy-value').textContent = raw.gy.toFixed(1) + ' °/s';
+      document.getElementById('gz-value').textContent = raw.gz.toFixed(1) + ' °/s';
+      
+      // 底部状态栏
+      document.getElementById('cur-acc-r').textContent = '±' + data.accel_range + 'g';
+      document.getElementById('cur-gyr-r').textContent = '±' + data.gyro_range + '°/s';
+      document.getElementById('last-update').textContent = new Date().toLocaleTimeString();
+      
+      // 队列管理
+      dataHistory.accel.push({x: raw.ax, y: raw.ay, z: raw.az});
+      dataHistory.gyro.push({x: raw.gx, y: raw.gy, z: raw.gz});
+      if (dataHistory.accel.length > maxHistory) {
+        dataHistory.accel.shift();
+        dataHistory.gyro.shift();
+      }
+      
+      // FPS 统计
+      frameCount++;
+      if (now - lastFpsUpdate >= 1000) {
+        document.getElementById('update-fps').textContent = frameCount;
+        frameCount = 0;
+        lastFpsUpdate = now;
+      }
+      
+      // 绘图频率控制
+      if (now - lastChartUpdate >= chartInterval) {
+        drawCharts();
+        lastChartUpdate = now;
+      }
+    };
+    
+    ws.onclose = () => {
+      document.getElementById('connection-status').textContent = '已离线';
+      document.getElementById('conn-wrap').classList.remove('connected');
+    };
+    
+    function drawCharts() {
+      drawPlot(accelCtx, dataHistory.accel, 'Accel (g)', ['#e74c3c', '#27ae60', '#3498db']);
+      drawPlot(gyroCtx, dataHistory.gyro, 'Gyro (°/s)', ['#e67e22', '#9b59b6', '#2c3e50']);
+    }
+    
+    function drawPlot(ctx, data, label, colors) {
+      const w = ctx.canvas.width;
+      const h = ctx.canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      if (data.length < 2) return;
+      
+      // 自动缩放
+      let min = -0.1, max = 0.1;
+      data.forEach(p => {
+        min = Math.min(min, p.x, p.y, p.z);
+        max = Math.max(max, p.x, p.y, p.z);
+      });
+      const range = (max - min) * 1.2 || 1;
+      const mid = (max + min) / 2;
+      
+      // 绘制背景网格
+      ctx.strokeStyle = '#eee';
+      ctx.beginPath();
+      for(let i=0; i<=4; i++) {
+        let y = h * (i/4);
+        ctx.moveTo(0, y); ctx.lineTo(w, y);
+      }
+      ctx.stroke();
+
+      // 绘制 X, Y, Z 三条线
+      ['x','y','z'].forEach((key, idx) => {
+        ctx.beginPath();
+        ctx.strokeStyle = colors[idx];
+        ctx.lineWidth = 2;
+        data.forEach((p, i) => {
+          const xPos = w * (i / (maxHistory - 1));
+          const yPos = h/2 - ((p[key] - mid) / range) * h;
+          if (i === 0) ctx.moveTo(xPos, yPos);
+          else ctx.lineTo(xPos, yPos);
+        });
+        ctx.stroke();
+      });
+      
+      // 绘制数值标签
+      ctx.fillStyle = '#666';
+      ctx.font = '10px Arial';
+      ctx.fillText(max.toFixed(1), 5, 15);
+      ctx.fillText(min.toFixed(1), 5, h - 5);
+      ctx.fillText(label, w/2 - 20, 15);
+    }
+    
+    window.onload = () => { initCanvas(); };
+    window.onresize = () => { initCanvas(); };
+  </script>
+</body>
+</html>
