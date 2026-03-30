@@ -6,6 +6,9 @@
 const String FIRMWARE_VERSION = "1.0.0";
 
 // 引脚定义
+#define PWM1_PIN 17
+#define PWM2_PIN 18
+
 #define LED_DATA_PIN 48
 #define NUM_LEDS 1
 #define WiFiEEPROM_SIZE 512

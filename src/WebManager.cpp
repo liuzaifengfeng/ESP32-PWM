@@ -92,7 +92,7 @@ void WebManager::setupRoutes() {
 
     });
 
-    // 设置RGB接口
+    // 设置亮度接口
     server.on("/setBrightness", HTTP_POST, [this]() {
         if (server.hasArg("brightness")) {
             int val = server.arg("brightness").toInt();
@@ -100,6 +100,19 @@ void WebManager::setupRoutes() {
             server.send(200, "text/plain", "OK");
         } else {
             server.send(400, "text/plain", "Missing value");
+        }
+    });
+
+    // 设置RGB颜色接口
+    server.on("/setColor", HTTP_POST, [this]() {
+        if (server.hasArg("red") && server.hasArg("green") && server.hasArg("blue")) {
+            int r = server.arg("red").toInt();
+            int g = server.arg("green").toInt();
+            int b = server.arg("blue").toInt();
+            ledMgr->setColor(r, g, b);
+            server.send(200, "text/plain", "OK");
+        } else {
+            server.send(400, "text/plain", "Missing values");
         }
     });
 

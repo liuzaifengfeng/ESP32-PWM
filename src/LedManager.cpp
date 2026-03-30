@@ -1,5 +1,4 @@
 #include "LedManager.h"
-#include <WiFi.h> // 需要检查WiFi状态
 
 void LedManager::begin() {
     FastLED.addLeds<WS2812, LED_DATA_PIN, GRB>(leds, NUM_LEDS);
@@ -14,16 +13,17 @@ void LedManager::setBrightness(uint8_t scale) {
     FastLED.show();
 }
 
+void LedManager::setColor(uint8_t r, uint8_t g, uint8_t b) {
+    for (int i = 0; i < NUM_LEDS; i++) {
+        leds[i] = CRGB(r, g, b);
+    }
+    FastLED.show();
+}
+
 void LedManager::updateTask(void* param) {
     LedManager* lm = (LedManager*)param;
     while (1) {
-        // 直接读取 WiFi 状态（虽然耦合了WiFi库，但暂时保持逻辑不变）
-        if (WiFi.status() == WL_CONNECTED) {
-            lm->leds[0] = CRGB::Green;
-        } else {
-            lm->leds[0] = CRGB::Red;
-        }
-        FastLED.show();
+        // 空任务，颜色由setColor控制
         vTaskDelay(1000 / portTICK_PERIOD_MS);
     }
 }
