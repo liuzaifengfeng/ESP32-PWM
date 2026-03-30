@@ -58,6 +58,7 @@ void WebManager::setupRoutes() {
     // 静态文件
     server.serveStatic("/", LittleFS, "/index.html");
     server.serveStatic("/index.html", LittleFS, "/index.html");
+    server.serveStatic("/favicon.png", LittleFS, "/favicon.png");
     
     //SystemInfo 接口
     server.on("/systeminfo", HTTP_GET, [this]() {
