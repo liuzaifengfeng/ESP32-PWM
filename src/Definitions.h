@@ -3,12 +3,9 @@
 
 #include <Arduino.h>
 
-const String FIRMWARE_VERSION = "5.1.1";
+const String FIRMWARE_VERSION = "1.0.0";
 
 // 引脚定义
-#define SDA_PIN 13
-#define SCL_PIN 12
-#define ICM_ADDR 0x69
 #define LED_DATA_PIN 48
 #define NUM_LEDS 1
 #define WiFiEEPROM_SIZE 512
