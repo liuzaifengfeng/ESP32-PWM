@@ -41,6 +41,7 @@ void WebManager::connectWiFi() {
         retry++;
     }
     if (WiFi.status() == WL_CONNECTED) {
+        digitalWrite(LED_WIFI_PIN, HIGH); // 连接成功后，WiFi LED 开启
         Serial.println("WiFi connected");
         Serial.println("IP address: " + WiFi.localIP().toString());
     } else {
@@ -113,6 +114,65 @@ void WebManager::setupRoutes() {
             server.send(200, "text/plain", "OK");
         } else {
             server.send(400, "text/plain", "Missing values");
+        }
+    });
+    
+    // 设置PWM占空比接口
+    server.on("/setPWM", HTTP_POST, [this]() {
+        if (server.hasArg("id") && server.hasArg("value")) {
+            int id = server.arg("id").toInt();
+            int value = server.arg("value").toInt();
+            ledMgr->setPWM(id, value);
+            server.send(200, "text/plain", "OK");
+        } else {
+            server.send(400, "text/plain", "Missing values");
+        }
+    });
+    
+    // 设置PWM缓开缓闭接口
+    server.on("/setPWMWithFade", HTTP_POST, [this]() {
+        if (server.hasArg("id") && server.hasArg("value") && server.hasArg("fadeTime")) {
+            int id = server.arg("id").toInt();
+            int value = server.arg("value").toInt();
+            int fadeTime = server.arg("fadeTime").toInt();
+            ledMgr->setPWMWithFade(id, value, fadeTime);
+            server.send(200, "text/plain", "OK");
+        } else {
+            server.send(400, "text/plain", "Missing values");
+        }
+    });
+    
+    // 设置对数映射接口
+    server.on("/setLogMapping", HTTP_POST, [this]() {
+        if (server.hasArg("enable")) {
+            bool enable = server.arg("enable").toInt() == 1;
+            ledMgr->setLogMapping(enable);
+            server.send(200, "text/plain", "OK");
+        } else {
+            server.send(400, "text/plain", "Missing value");
+        }
+    });
+    
+    // 获取PWM状态接口
+    server.on("/getPWMStatus", HTTP_GET, [this]() {
+        DynamicJsonDocument doc(512);
+        doc["pwm1"] = ledMgr->getPWM(0);
+        doc["pwm2"] = ledMgr->getPWM(1);
+        doc["logMapping"] = ledMgr->getLogMapping();
+        
+        String response;
+        serializeJson(doc, response);
+        server.send(200, "application/json", response);
+    });
+    
+    // 切换PWM开关接口
+    server.on("/togglePWM", HTTP_POST, [this]() {
+        if (server.hasArg("id")) {
+            int id = server.arg("id").toInt();
+            ledMgr->togglePWM(id);
+            server.send(200, "text/plain", "OK");
+        } else {
+            server.send(400, "text/plain", "Missing value");
         }
     });
 

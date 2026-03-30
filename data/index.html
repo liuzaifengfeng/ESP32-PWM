@@ -419,6 +419,7 @@
       <div class="tab active" onclick="switchTab('system')"><i class="fas fa-cog"></i> 系统设置</div>
       <div class="tab" onclick="switchTab('monitor')"><i class="fas fa-chart-line"></i> 性能监控</div>
       <div class="tab" onclick="switchTab('lighting')"><i class="fas fa-lightbulb"></i> 灯效控制</div>
+      <div class="tab" onclick="switchTab('pwm')"><i class="fas fa-pwm"></i> 灯光控制</div>
       <div class="tab" onclick="switchTab('wifi')"><i class="fas fa-wifi"></i> 网络设置</div>
       <div class="tab" onclick="switchTab('firmware')"><i class="fas fa-upload"></i> 固件更新</div>
     </div>
@@ -499,7 +500,7 @@
     <div id="lighting-tab" class="tab-content">
 
       <div class="card">
-        <h2><i class="fas fa-lightbulb"></i> LED 指示灯设置</h2>
+        <h2><i class="fas fa-lightbulb"></i> RGB 亮度设置</h2>
         <div class="flex-group">
           <input type="range" id="brightness" min="0" max="255" value="1" oninput="updateBrightnessValue()">
           <span id="brightness-value" style="width: 40px; text-align: center;">1</span>
@@ -535,8 +536,57 @@
       </div>
     </div>
 
-    <div id="wifi-tab" class="tab-content">
+    <div id="pwm-tab" class="tab-content">
+      
       <div class="card">
+        <h2><i class="fas fa-sliders"></i> PWM 灯光控制</h2>
+        
+        <!-- PWM 1 控制 -->
+        <div style="margin-bottom: 20px;">
+          <h3 style="margin-bottom: 10px; font-size: 16px; color: var(--primary-color);">PWM 1</h3>
+          <div class="flex-group">
+            <input type="range" id="pwm1" min="0" max="255" value="0" oninput="updatePWMValue(1)">
+            <span id="pwm1-value" style="width: 40px; text-align: center;">0</span>
+            <button class="btn btn-success" onclick="setPWM(0)"><i class="fas fa-check"></i> 应用</button>
+            <button class="btn btn-secondary" onclick="togglePWM(0)"><i class="fas fa-power-off"></i> 切换</button>
+          </div>
+        </div>
+        
+        <!-- PWM 2 控制 -->
+        <div style="margin-bottom: 20px;">
+          <h3 style="margin-bottom: 10px; font-size: 16px; color: var(--primary-color);">PWM 2</h3>
+          <div class="flex-group">
+            <input type="range" id="pwm2" min="0" max="255" value="0" oninput="updatePWMValue(2)">
+            <span id="pwm2-value" style="width: 40px; text-align: center;">0</span>
+            <button class="btn btn-success" onclick="setPWM(1)"><i class="fas fa-check"></i> 应用</button>
+            <button class="btn btn-secondary" onclick="togglePWM(1)"><i class="fas fa-power-off"></i> 切换</button>
+          </div>
+        </div>
+        
+        <!-- 缓开缓闭设置 -->
+        <div style="margin-bottom: 20px;">
+          <h3 style="margin-bottom: 10px; font-size: 16px; color: var(--primary-color);">缓开缓闭设置</h3>
+          <div class="flex-group">
+            <input type="number" id="fadeTime" min="100" max="5000" value="1000" style="width: 100px;">
+            <span style="margin: 0 10px;">毫秒</span>
+            <button class="btn btn-primary" onclick="setPWMWithFade(0)">PWM 1 缓变</button>
+            <button class="btn btn-primary" onclick="setPWMWithFade(1)">PWM 2 缓变</button>
+          </div>
+        </div>
+        
+        <!-- 对数映射设置 -->
+        <div style="margin-bottom: 20px;">
+          <h3 style="margin-bottom: 10px; font-size: 16px; color: var(--primary-color);">高级设置</h3>
+          <div class="flex-group">
+            <input type="checkbox" id="logMapping" onchange="setLogMapping()">
+            <label for="logMapping" style="margin-left: 5px;">对数映射亮度（更符合人眼感知）</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="wifi-tab" class="tab-content">
+      <div class="card"> 
         <h2><i class="fas fa-wifi"></i> WiFi 设置</h2>
         <div class="form-group">
           <label for="ssid">WiFi 名称 (SSID)</label>
@@ -956,6 +1006,133 @@
         setTimeout(() => document.body.removeChild(alertDiv), 300);
       }, 3000);
     }
+
+    // 更新PWM值显示
+    function updatePWMValue(id) {
+      const value = document.getElementById(`pwm${id}`).value;
+      document.getElementById(`pwm${id}-value`).textContent = value;
+    }
+
+    // 设置PWM值
+    function setPWM(id) {
+      const value = document.getElementById(`pwm${id + 1}`).value;
+      
+      fetch('/setPWM', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `id=${id}&value=${value}`
+      })
+      .then(response => {
+        if (response.ok) {
+          return response.text();
+        }
+        throw new Error('设置失败');
+      })
+      .then(text => {
+        showAlert('success', text);
+      })
+      .catch(error => {
+        showAlert('error', error.message);
+      });
+    }
+
+    // 设置PWM缓开缓闭
+    function setPWMWithFade(id) {
+      const value = document.getElementById(`pwm${id + 1}`).value;
+      const fadeTime = document.getElementById('fadeTime').value;
+      
+      fetch('/setPWMWithFade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `id=${id}&value=${value}&fadeTime=${fadeTime}`
+      })
+      .then(response => {
+        if (response.ok) {
+          return response.text();
+        }
+        throw new Error('设置失败');
+      })
+      .then(text => {
+        showAlert('success', text);
+      })
+      .catch(error => {
+        showAlert('error', error.message);
+      });
+    }
+
+    // 设置对数映射
+    function setLogMapping() {
+      const enable = document.getElementById('logMapping').checked ? 1 : 0;
+      
+      fetch('/setLogMapping', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `enable=${enable}`
+      })
+      .then(response => {
+        if (response.ok) {
+          return response.text();
+        }
+        throw new Error('设置失败');
+      })
+      .then(text => {
+        showAlert('success', text);
+      })
+      .catch(error => {
+        showAlert('error', error.message);
+      });
+    }
+
+    // 切换PWM开关
+    function togglePWM(id) {
+      fetch('/togglePWM', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `id=${id}`
+      })
+      .then(response => {
+        if (response.ok) {
+          return response.text();
+        }
+        throw new Error('设置失败');
+      })
+      .then(text => {
+        showAlert('success', text);
+        // 重新获取PWM状态
+        getPWMStatus();
+      })
+      .catch(error => {
+        showAlert('error', error.message);
+      });
+    }
+
+    // 获取PWM状态
+    function getPWMStatus() {
+      fetch('/getPWMStatus')
+        .then(response => response.json())
+        .then(data => {
+          document.getElementById('pwm1').value = data.pwm1;
+          document.getElementById('pwm1-value').textContent = data.pwm1;
+          document.getElementById('pwm2').value = data.pwm2;
+          document.getElementById('pwm2-value').textContent = data.pwm2;
+          document.getElementById('logMapping').checked = data.logMapping;
+        })
+        .catch(error => {
+          console.error('Error:', error);
+        });
+    }
+
+    // 定时更新PWM状态
+    function startPWMStatusUpdate() {
+      getPWMStatus();
+      setInterval(getPWMStatus, 2000); // 每2秒更新一次
+    }
+
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      // 初始化PWM状态
+      startPWMStatusUpdate();
+    });
 
     // 添加CSS动画
     const style = document.createElement('style');
