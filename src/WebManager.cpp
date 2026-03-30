@@ -1,7 +1,7 @@
 #include "WebManager.h"
 
-WebManager::WebManager(ConfigManager* c, LedManager* l, SensorManager* s)
-    : server(80), webSocket(81), configMgr(c), ledMgr(l), sensorMgr(s) {}
+WebManager::WebManager(ConfigManager* c, LedManager* l)
+    : server(80), webSocket(81), configMgr(c), ledMgr(l) {}
 
 void WebManager::begin() {
 
@@ -334,92 +334,11 @@ void WebManager::handleWebSocketMessage(uint8_t num, WStype_t type, uint8_t * pa
             {
                 String message = String((char*)payload);
                 Serial.println("Received: " + message);
-                
-                if (!sensorMgr) return;
-
-                //  量程设置 (SET_RANGE)
-                else if (message.startsWith("SET_RANGE:")) {
-                    int firstColon = message.indexOf(':');
-                    int secondColon = message.indexOf(':', firstColon + 1);
-                    if (secondColon != -1) {
-                        String accelStr = message.substring(firstColon + 1, secondColon);
-                        String gyroStr = message.substring(secondColon + 1);
-                        uint16_t newAccelRange = accelStr.toInt();
-                        uint16_t newGyroRange = gyroStr.toInt();
-                        
-                        Serial.printf("Range change requested: Accel=%d, Gyro=%d\n", newAccelRange, newGyroRange);
-                        
-                        // 校验逻辑保留
-                        if ((newAccelRange == 2 || newAccelRange == 4 || newAccelRange == 8 || newAccelRange == 16) &&
-                            (newGyroRange == 250 || newGyroRange == 500 || newGyroRange == 1000 || newGyroRange == 2000)) {
-                            
-                            // 调用 SensorManager 的方法设置量程
-                            sensorMgr->setRange(newAccelRange, newGyroRange);
-                        } else {
-                            Serial.println("Invalid range values ignored");
-                        }
-                    }
-                }
             }
             break;
             
         default:
             break;
-    }
-}
-
-// 推送数据
-void WebManager::broadcastSensorData() {
-    // 只有当有客户端连接时才发送，节省资源
-    if (webSocket.connectedClients() > 0) {
-        
-        // 1. 定义临时变量保存快照
-        int16_t ax_r, ay_r, az_r, gx_r, gy_r, gz_r;
-        float acc_sens, gyro_sens;
-        uint16_t accRange, gyrRange;
-
-        // 2. 快速读取数据（尽量缩短持锁时间）
-        if (xSemaphoreTake(sensorMgr->xDataMutex, 5)) {
-            // 原始数据
-            ax_r = sensorMgr->ax_raw;
-            ay_r = sensorMgr->ay_raw;
-            az_r = sensorMgr->az_raw;
-            gx_r = sensorMgr->gx_raw;
-            gy_r = sensorMgr->gy_raw;
-            gz_r = sensorMgr->gz_raw;
-            
-
-            // 配置参数
-            acc_sens = sensorMgr->ACCEL_SENSITIVITY;
-            gyro_sens = sensorMgr->GYRO_SENSITIVITY;
-            accRange = sensorMgr->accelRange;
-            gyrRange = sensorMgr->gyroRange;
-
-            xSemaphoreGive(sensorMgr->xDataMutex);
-        } else {
-            return; // 如果拿不到锁，这次就不发了，防止卡顿
-        }
-
-        // 3. 构建旧版JSON 结构
-        DynamicJsonDocument doc(2048); 
-        
-        doc["time"] = millis();
-        doc["accel_range"] = accRange;
-        doc["gyro_range"] = gyrRange;
-
-        // 原始数据对象 (物理单位转换)
-        JsonObject raw = doc.createNestedObject("raw");
-        raw["ax"] = ax_r / acc_sens;
-        raw["ay"] = ay_r / acc_sens;
-        raw["az"] = az_r / acc_sens;
-        raw["gx"] = gx_r / gyro_sens;
-        raw["gy"] = gy_r / gyro_sens;
-        raw["gz"] = gz_r / gyro_sens;
-
-        // 4. 序列化并发送
-        String jsonString;
-        serializeJson(doc, jsonString);
-        webSocket.broadcastTXT(jsonString);
     }
 }
 
@@ -435,9 +354,6 @@ void WebManager::networkTask(void* param) {
         
         // 2. 处理 WebSocket
         wm->webSocket.loop();
-        
-        // 3. 推送数据
-        wm->broadcastSensorData();
 
         // 这里的延时决定了网页刷新率，也防止看门狗复位
         vTaskDelayUntil(&xLastWakeTime, xFrequency); 

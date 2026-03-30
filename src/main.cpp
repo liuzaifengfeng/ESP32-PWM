@@ -2,14 +2,12 @@
 #include "Definitions.h"
 #include "ConfigManager.h"
 #include "LedManager.h"
-#include "SensorManager.h"
 #include "WebManager.h"
 
 // 实例化各个模块
 ConfigManager configMgr;
 LedManager ledMgr;
-SensorManager sensorMgr;
-WebManager webMgr(&configMgr, &ledMgr, &sensorMgr);
+WebManager webMgr(&configMgr, &ledMgr);
 
 void setup() {
     Serial.begin(115200);
@@ -20,9 +18,6 @@ void setup() {
 
     Serial.println("Initializing LED...");
     ledMgr.begin();
-
-    Serial.println("Initializing Sensors...");
-    sensorMgr.begin();
 
     Serial.println("Initializing Web & Network...");
     webMgr.begin(); 

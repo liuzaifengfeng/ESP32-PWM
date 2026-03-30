@@ -14,12 +14,11 @@
 #include "Definitions.h"
 #include "ConfigManager.h"
 #include "LedManager.h"
-#include "SensorManager.h"
 
 class WebManager {
 public:
     // 构造函数接收其他模块的指针，以便控制它们
-    WebManager(ConfigManager* c, LedManager* l, SensorManager* s);
+    WebManager(ConfigManager* c, LedManager* l);
 
     void begin();
 
@@ -34,12 +33,10 @@ private:
     // 保存其他模块的引用
     ConfigManager* configMgr;
     LedManager* ledMgr;
-    SensorManager* sensorMgr;
 
     void connectWiFi();
     void setupRoutes();
     void handleWebSocketMessage(uint8_t num, WStype_t type, uint8_t * payload, size_t length);
-    void broadcastSensorData();
 };
 
 #endif
