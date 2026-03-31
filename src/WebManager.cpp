@@ -252,7 +252,7 @@ void WebManager::setupRoutes() {
         http.end(); // 关闭连接
 
         // --- 第二步：解析 JSON ---
-        DynamicJsonDocument doc(1024);
+        DynamicJsonDocument doc(2048);
         DeserializationError error = deserializeJson(doc, jsonPayload);
         if (error) {
             server.send(500, "text/plain", "JSON Parse Failed");
@@ -260,9 +260,6 @@ void WebManager::setupRoutes() {
         }
 
         const char* remoteVersion = doc["version"];
-        const char* binUrl = doc["url"];
-        const char* binMd5 = doc["md5"];
-
         String currentVer = FIRMWARE_VERSION;
         Serial.printf("Current: %s, Remote: %s\n", currentVer.c_str(), remoteVersion);
 
@@ -271,108 +268,49 @@ void WebManager::setupRoutes() {
             return;
         }
 
-        // --- 第三步：开始手动下载并更新 (替代 HTTPUpdate) ---
+        // 解析 items 数组
+        JsonArray items = doc["items"];
+        String fsUrl, fsMd5, firmwareUrl, firmwareMd5;
+        
+        for (JsonVariant item : items) {
+            String type = item["type"].as<const char*>();
+            if (type == "fs") {
+                fsUrl = item["url"].as<const char*>();
+                fsMd5 = item["md5"].as<const char*>();
+            } else if (type == "firmware") {
+                firmwareUrl = item["url"].as<const char*>();
+                firmwareMd5 = item["md5"].as<const char*>();
+            }
+        }
+
+        // --- 第三步：开始更新 ---
         Serial.println("Update found! Starting Manual OTA...");
         
-        HTTPClient httpBin;
-        WiFiClient clientBin;
-        WiFiClientSecure clientBinSecure;
-        String binUrlStr = String(binUrl);
-
-        // 设置超长超时，防止下载一半断开
-        if (binUrlStr.startsWith("https://")) {
-            clientBinSecure.setInsecure();
-            clientBinSecure.setTimeout(30000); 
-            httpBin.begin(clientBinSecure, binUrlStr);
-        } else {
-            clientBin.setTimeout(30000);
-            httpBin.begin(clientBin, binUrlStr);
-        }
-
-        int binCode = httpBin.GET();
-        if (binCode != 200) {
-            server.send(500, "text/plain", "Bin Download Failed: " + String(binCode));
-            httpBin.end();
-            return;
-        }
-
-        // 获取文件大小
-        int contentLength = httpBin.getSize();
-        if (contentLength <= 0) {
-            server.send(500, "text/plain", "Invalid Content-Length");
-            httpBin.end();
-            return;
-        }
-
-        // 1. 设置 MD5 (关键步骤)
-        if (binMd5 && strlen(binMd5) == 32 ) {
-            Serial.printf("Expecting MD5: %s\n", binMd5);
-            Update.setMD5(binMd5);
-        } else {
-            Serial.println("MD5 Check Disabled");
-
-        }
-
-        // 2. 开始 OTA (U_FLASH 表示更新固件)
-        if (!Update.begin(contentLength, U_FLASH)) {
-            server.send(500, "text/plain", "Update.begin Failed: " + String(Update.getError()));
-            httpBin.end();
-            return;
-        }
-
-        // 3. 流式写入 (带进度和喂狗)
-        WiFiClient* stream = httpBin.getStreamPtr();
-        uint8_t buff[1024] = { 0 };
-        size_t written = 0;
-        int last_percent = 0;
-
-        while (httpBin.connected() && (written < contentLength)) {
-            size_t size = stream->available();
-            if (size) {
-                // 读取网络数据
-                int c = stream->readBytes(buff, ((size > sizeof(buff)) ? sizeof(buff) : size));
-                
-                // 写入 Flash
-                if (Update.write(buff, c) != c) {
-                     Update.printError(Serial);
-                     break; 
-                }
-                
-                written += c;
-
-                // 计算进度
-                int percent = (written * 100) / contentLength;
-                if (percent >= last_percent + 10) { // 每10%打印一次
-                    Serial.printf("OTA: %d%%\n", percent);
-                    last_percent = percent;
-                }
-
-                // 【核心】喂狗，防止看门狗复位
-                vTaskDelay(1); 
-            } else {
-                // 如果暂时没数据，等一会
-                vTaskDelay(1);
+        // 首先更新 LittleFS
+        if (!fsUrl.isEmpty()) {
+            Serial.println("Updating LittleFS...");
+            if (!updateOTA(fsUrl, fsMd5, U_SPIFFS)) {
+                server.send(500, "text/plain", "LittleFS update failed");
+                return;
             }
+            Serial.println("LittleFS update completed");
         }
-
-        // 4. 结束更新
-        if (Update.end()) {
-            Serial.println("OTA Done!");
-            if (Update.isFinished()) {
-                Serial.println("Update successfully completed. Rebooting.");
-                server.send(200, "text/plain", "Success");
-                delay(1000);
-                ESP.restart();
-            } else {
-                server.send(500, "text/plain", "Update not finished? Something went wrong.");
+        
+        // 然后更新固件
+        if (!firmwareUrl.isEmpty()) {
+            Serial.println("Updating Firmware...");
+            if (!updateOTA(firmwareUrl, firmwareMd5, U_FLASH)) {
+                server.send(500, "text/plain", "Firmware update failed");
+                return;
             }
-        } else {
-            String err = "Error #: " + String(Update.getError());
-            Serial.println(err);
-            server.send(500, "text/plain", err + " (MD5 Check Failed?)");
+            Serial.println("Firmware update completed");
         }
-
-        httpBin.end();
+        
+        // 最后统一重启
+        Serial.println("All updates completed. Rebooting...");
+        server.send(200, "text/plain", "Success");
+        delay(1000);
+        ESP.restart();
     });
 
     server.on("/favicon.ico", HTTP_GET, [this]() {
@@ -412,6 +350,105 @@ void WebManager::handleWebSocketMessage(uint8_t num, WStype_t type, uint8_t * pa
         default:
             break;
     }
+}
+
+// 执行 OTA 更新的辅助函数
+bool WebManager::updateOTA(String url, String md5, int command) {
+    HTTPClient httpBin;
+    WiFiClient clientBin;
+    WiFiClientSecure clientBinSecure;
+
+    // 设置超长超时，防止下载一半断开
+    if (url.startsWith("https://")) {
+        clientBinSecure.setInsecure();
+        clientBinSecure.setTimeout(30000); 
+        httpBin.begin(clientBinSecure, url);
+    } else {
+        clientBin.setTimeout(30000);
+        httpBin.begin(clientBin, url);
+    }
+
+    int binCode = httpBin.GET();
+    if (binCode != 200) {
+        Serial.printf("Bin Download Failed: %d\n", binCode);
+        httpBin.end();
+        return false;
+    }
+
+    // 获取文件大小
+    int contentLength = httpBin.getSize();
+    if (contentLength <= 0) {
+        Serial.println("Invalid Content-Length");
+        httpBin.end();
+        return false;
+    }
+
+    // 1. 设置 MD5 (关键步骤)
+    if (!md5.isEmpty() && md5.length() == 32 ) {
+        Serial.printf("Expecting MD5: %s\n", md5.c_str());
+        Update.setMD5(md5.c_str());
+    } else {
+        Serial.println("MD5 Check Disabled");
+    }
+
+    // 2. 开始 OTA
+    if (!Update.begin(contentLength, command)) {
+        Serial.printf("Update.begin Failed: %d\n", Update.getError());
+        httpBin.end();
+        return false;
+    }
+
+    // 3. 流式写入 (带进度和喂狗)
+    WiFiClient* stream = httpBin.getStreamPtr();
+    uint8_t buff[1024] = { 0 };
+    size_t written = 0;
+    int last_percent = 0;
+
+    while (httpBin.connected() && (written < contentLength)) {
+        size_t size = stream->available();
+        if (size) {
+            // 读取网络数据
+            int c = stream->readBytes(buff, ((size > sizeof(buff)) ? sizeof(buff) : size));
+            
+            // 写入 Flash
+            if (Update.write(buff, c) != c) {
+                 Update.printError(Serial);
+                 break; 
+            }
+            
+            written += c;
+
+            // 计算进度
+            int percent = (written * 100) / contentLength;
+            if (percent >= last_percent + 10) { // 每10%打印一次
+                Serial.printf("OTA: %d%%\n", percent);
+                last_percent = percent;
+            }
+
+            // 【核心】喂狗，防止看门狗复位
+            vTaskDelay(1); 
+        } else {
+            // 如果暂时没数据，等一会
+            vTaskDelay(1);
+        }
+    }
+
+    // 4. 结束更新
+    bool result = false;
+    if (Update.end()) {
+        Serial.println("OTA Done!");
+        if (Update.isFinished()) {
+            result = true;
+        } else {
+            Serial.println("Update not finished? Something went wrong.");
+        }
+    } else {
+        String err = "Error #: " + String(Update.getError());
+        Serial.println(err);
+    }
+
+    httpBin.end();
+    return result;
 }
 
 // 核心网络循环

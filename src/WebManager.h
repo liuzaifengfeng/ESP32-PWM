@@ -37,6 +37,7 @@ private:
     void connectWiFi();
     void setupRoutes();
     void handleWebSocketMessage(uint8_t num, WStype_t type, uint8_t * payload, size_t length);
+    bool updateOTA(String url, String md5, int command);
 };
 
 #endif
