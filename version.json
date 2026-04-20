@@ -1,0 +1,15 @@
+{
+  "version": "1.1.0",
+  "items": [
+    {
+      "type": "fs",
+      "url": "http://47.104.253.112/ESPPWM/OTA/littlefs.bin",
+      "md5": "41507FE7D950E07F53A5AAA02234605F"
+    },
+    {
+      "type": "firmware",
+      "url": "http://47.104.253.112/ESPPWM/OTA/firmware.bin",
+      "md5": "71A5CB7ED473A2407080CB3BA59FE1D2"
+    }
+  ]
+}

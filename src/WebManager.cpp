@@ -30,9 +30,9 @@ void WebManager::begin() {
 // 连接 WiFi
 void WebManager::connectWiFi() {
     WiFi.mode(WIFI_STA);
-    //WiFi.begin(configMgr->config.ssid, configMgr->config.password);
-    WiFi.begin("null123", "1234567899");
+    WiFi.begin(configMgr->config.ssid, configMgr->config.password);// 连接 WiFi 
     Serial.print("Connecting to WiFi");
+    Serial.println("SSID: " + String(configMgr->config.ssid) + " Password: " + String(configMgr->config.password));// 打印 SSID 和 密码
     // 这里为了简单先阻塞一下，生产环境可以用事件回调处理
     int retry = 0;
     while (WiFi.status() != WL_CONNECTED && retry < 20) {
@@ -44,6 +44,13 @@ void WebManager::connectWiFi() {
         digitalWrite(LED_WIFI_PIN, HIGH); // 连接成功后，WiFi LED 开启
         Serial.println("WiFi connected");
         Serial.println("IP address: " + WiFi.localIP().toString());
+        
+        // 启动 mDNS
+        if (!MDNS.begin(configMgr->config.mdnsName)) {
+            Serial.println("Error starting mDNS");
+        } else {
+            Serial.printf("mDNS started: %s.local\n", configMgr->config.mdnsName);
+        }
     } else {
         Serial.println("WiFi connection failed");
         Serial.println("SSID: " + String(configMgr->config.ssid));
@@ -84,6 +91,7 @@ void WebManager::setupRoutes() {
         doc["wifiRssi"] = String(WiFi.RSSI());         
         doc["freeHeap"] = String(ESP.getFreeHeap());   
         doc["totalHeap"] = String(ESP.getHeapSize());  
+        doc["mdnsName"] = String(configMgr->config.mdnsName);
 
         String response;
         serializeJson(doc, response);
@@ -173,6 +181,23 @@ void WebManager::setupRoutes() {
             server.send(200, "text/plain", "OK");
         } else {
             server.send(400, "text/plain", "Missing value");
+        }
+    });
+    
+    // 网络设置接口（包含 mDNS 名称修改）
+    server.on("/setNetworkConfig", HTTP_POST, [this]() {
+        if (server.hasArg("ssid") && server.hasArg("password") && server.hasArg("mdnsName")) {
+            const char* ssid = server.arg("ssid").c_str();
+            const char* password = server.arg("password").c_str();
+            const char* mdnsName = server.arg("mdnsName").c_str();
+            
+            configMgr->save(ssid, password, mdnsName);
+            server.send(200, "text/plain", "OK");
+            // 重启设备以应用新配置
+            delay(1000);
+            ESP.restart();
+        } else {
+            server.send(400, "text/plain", "Missing values");
         }
     });
 

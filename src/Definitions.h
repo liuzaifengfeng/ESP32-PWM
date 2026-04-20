@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-const String FIRMWARE_VERSION = "1.0.0";
+const String FIRMWARE_VERSION = "1.1.0";
 
 // 引脚定义
 #define PWM1_PIN 17
@@ -14,13 +14,14 @@ const String FIRMWARE_VERSION = "1.0.0";
 #define LED_WIFI_PIN 2
 
 #define LED_DATA_PIN 48
-#define NUM_LEDS 1
+#define NUM_LEDS 8
 #define WiFiEEPROM_SIZE 512
 #define WiFiCONFIG_ADDR 0
 
 struct Config {
   char ssid[32];
   char password[64];
+  char mdnsName[32];
 };
 
 #endif

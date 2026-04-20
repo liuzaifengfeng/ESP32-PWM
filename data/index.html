@@ -587,7 +587,7 @@
 
     <div id="wifi-tab" class="tab-content">
       <div class="card"> 
-        <h2><i class="fas fa-wifi"></i> WiFi 设置</h2>
+        <h2><i class="fas fa-wifi"></i> 网络设置</h2>
         <div class="form-group">
           <label for="ssid">WiFi 名称 (SSID)</label>
           <input type="text" id="ssid" placeholder="请输入 WiFi 名称">
@@ -596,7 +596,12 @@
           <label for="password">WiFi 密码</label>
           <input type="password" id="password" placeholder="请输入 WiFi 密码">
         </div>
-        <button class="btn btn-block btn-primary" onclick="saveWiFi()"><i class="fas fa-save"></i> 保存设置</button>
+        <div class="form-group">
+          <label for="mdnsName">mDNS 名称</label>
+          <input type="text" id="mdnsName" placeholder="请输入 mDNS 名称（默认：ESPPWM）">
+          <small style="color: #666;">设置后可通过 [名称].local 访问设备</small>
+        </div>
+        <button class="btn btn-block btn-primary" onclick="saveNetworkConfig()"><i class="fas fa-save"></i> 保存设置</button>
       </div>
     </div>
 
@@ -717,6 +722,11 @@
               `${usedPercent}% / ${Math.round(data.totalHeap / 1024)} KB`;
           } else {
             document.getElementById('memoryUsage').textContent = 'N/A';
+          }
+          
+          // mDNS 名称
+          if (data.mdnsName) {
+            document.getElementById('mdnsName').value = data.mdnsName;
           }
           
         })
@@ -900,24 +910,31 @@
 
     }
 
-    // 保存WiFi设置
-    function saveWiFi() {
+    // 保存网络设置
+    function saveNetworkConfig() {
       const ssid = document.getElementById('ssid').value.trim();
       const password = document.getElementById('password').value.trim();
+      const mdnsName = document.getElementById('mdnsName').value.trim();
       
       if (!ssid) {
         showAlert('error', '请输入WiFi名称');
         return;
       }
 
-      fetch('/wifi', {
+      if (!mdnsName) {
+        showAlert('error', '请输入mDNS名称');
+        return;
+      }
+
+      fetch('/setNetworkConfig', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ssid, password })
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `ssid=${encodeURIComponent(ssid)}&password=${encodeURIComponent(password)}&mdnsName=${encodeURIComponent(mdnsName)}`
       })
       .then(response => {
         if (response.ok) {
-          showAlert('success', 'WiFi设置已保存');
+          showAlert('success', '网络设置已保存，设备将重启');
+          setTimeout(() => location.reload(), 3000);
         } else {
           showAlert('error', '保存失败，请重试');
         }

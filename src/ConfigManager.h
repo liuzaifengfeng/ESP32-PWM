@@ -21,12 +21,21 @@ public:
             Serial.println("Config not found or corrupted, resetting to default.");
             strcpy(config.ssid, "null123");
             strcpy(config.password, "1234567899");
+            strcpy(config.mdnsName, "ESPPWM");
         }
     }
 
     void save(const char* ssid, const char* password) {
         strlcpy(config.ssid, ssid, sizeof(config.ssid));
         strlcpy(config.password, password, sizeof(config.password));
+        EEPROM.put(WiFiCONFIG_ADDR, config);
+        EEPROM.commit();
+    }
+
+    void save(const char* ssid, const char* password, const char* mdnsName) {
+        strlcpy(config.ssid, ssid, sizeof(config.ssid));
+        strlcpy(config.password, password, sizeof(config.password));
+        strlcpy(config.mdnsName, mdnsName, sizeof(config.mdnsName));
         EEPROM.put(WiFiCONFIG_ADDR, config);
         EEPROM.commit();
     }
