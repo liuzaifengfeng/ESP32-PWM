@@ -50,6 +50,7 @@ void WebManager::connectWiFi() {
             Serial.println("Error starting mDNS");
         } else {
             Serial.printf("mDNS started: %s.local\n", configMgr->config.mdnsName);
+            MDNS.addService("http", "tcp", 80); // 添加这一行，注册 HTTP 服务
         }
     } else {
         Serial.println("WiFi connection failed");

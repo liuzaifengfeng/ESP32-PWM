@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-const String FIRMWARE_VERSION = "1.1.0";
+const String FIRMWARE_VERSION = "1.2.0";
 
 // 引脚定义
 #define PWM1_PIN 17
