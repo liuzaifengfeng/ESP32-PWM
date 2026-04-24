@@ -406,6 +406,54 @@
   }
 }
     
+    /* Tooltip 样式 */
+    .tooltip-container {
+      position: relative;
+      display: inline-block;
+    }
+    
+    .tooltip-container .info-value {
+      text-decoration: underline;
+      text-decoration-color: var(--primary-color);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 2px;
+     /* cursor: help; */
+    }
+    
+    .tooltip {
+      position: absolute;
+      top: 50%;
+      left: -210px;
+      transform: translateY(-50%);
+      background-color: var(--dark-color);
+      color: white;
+      padding: 10px;
+      border-radius: var(--border-radius);
+      font-size: 12px;
+      white-space: normal;
+      width: 200px;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: var(--transition);
+      box-shadow: var(--box-shadow);
+    }
+    
+    .tooltip-container:hover .tooltip {
+      opacity: 1;
+      visibility: visible;
+    }
+    
+    .tooltip::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      right: -10px;
+      transform: translateY(-50%);
+      border-width: 5px;
+      border-style: solid;
+      border-color: transparent transparent transparent var(--dark-color);
+    }
   </style>
 </head>
 <body>
@@ -433,7 +481,10 @@
         </div>
         <div class="info-item">
           <span class="info-label">固件版本</span>
-          <span class="info-value" id="version">N/A</span>
+          <div class="tooltip-container">
+            <span class="info-value" id="version">N/A</span>
+            <span class="tooltip" id="update-log"></span>
+          </div>
         </div>
         <div class="info-item">
           <span class="info-label">IP地址</span>
@@ -1145,10 +1196,32 @@
       setInterval(getPWMStatus, 2000); // 每2秒更新一次
     }
 
+    // 加载更新日志
+    function loadUpdateLog() {
+      fetch('updata.txt')
+        .then(response => response.text())
+        .then(text => {
+          const updateLogElement = document.getElementById('update-log');
+          if (updateLogElement) {
+            // 将文本格式转换为HTML格式
+            const htmlContent = text
+              .replace(/^# (.*$)/gm, '<strong>$1</strong><br>')
+              .replace(/^\d+\. (.*$)/gm, '$&<br>')
+              .replace(/\n/g, '<br>');
+            updateLogElement.innerHTML = htmlContent;
+          }
+        })
+        .catch(error => {
+          console.error('Failed to load update log:', error);
+        });
+    }
+
     // 页面加载完成后初始化
     document.addEventListener('DOMContentLoaded', () => {
       // 初始化PWM状态
       startPWMStatusUpdate();
+      // 加载更新日志
+      loadUpdateLog();
     });
 
     // 添加CSS动画

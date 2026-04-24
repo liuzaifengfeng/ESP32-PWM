@@ -22,7 +22,7 @@ public:
             strcpy(config.ssid, "null123");
             strcpy(config.password, "1234567899");
             strcpy(config.mdnsName, "ESPPWM");
-        }
+        } 
     }
 
     void save(const char* ssid, const char* password) {

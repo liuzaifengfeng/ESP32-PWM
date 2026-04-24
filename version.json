@@ -1,15 +1,15 @@
 {
-  "version": "1.2.0",
+  "version": "1.5.1",
   "items": [
     {
       "type": "fs",
       "url": "http://47.104.253.112/ESPPWM/OTA/littlefs.bin",
-      "md5": "E0A1A43658845C4C54B80FDBCFDBD2AF"
+      "md5": "E66823DAF9B81119CE2517B78910356A"
     },
     {
       "type": "firmware",
       "url": "http://47.104.253.112/ESPPWM/OTA/firmware.bin",
-      "md5": "2594BF599D5CBCEE436524A0C2ECACCD"
+      "md5": "1BF4B506DF541C2311D5B439A24B9794"
     }
   ]
 }
